@@ -191,6 +191,14 @@ def at(curve: dict | None, hours: float) -> float | None:
     return curve["s"][curve["t"].index(hours)]
 
 
+def count_rows(name: str, launchpads_only: bool = False) -> int:
+    p = DATA / name
+    if not p.exists():
+        return 0
+    rows = pd.read_csv(p, usecols=["dex"])
+    return int(rows.dex.isin(list(LAUNCHPADS)).sum() if launchpads_only else len(rows))
+
+
 def main() -> None:
     d = load(THRESHOLD)
     overall = km_curve(d, "All launchpad tokens")
@@ -219,6 +227,8 @@ def main() -> None:
         "updated_at": datetime.now(timezone.utc).isoformat(timespec="minutes"),
         "threshold_usd": THRESHOLD, "gap_h": GAP_H,
         "cohort": {"tokens_followed": int(len(d)), "est_launches": int(round(d.w.sum())),
+                   "sampled": count_rows("baseline.csv"),
+                   "launches_recorded": count_rows("registry.csv", launchpads_only=True),
                    "from": born.min().isoformat() if len(d) else None,
                    "to": born.max().isoformat() if len(d) else None,
                    "stillborn_share": round(float(((d.duration_h <= 0.25) & (d.event == 1)).mul(d.w).sum()

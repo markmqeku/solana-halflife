@@ -74,7 +74,9 @@ async function main() {
   const h = d.headline, c = d.cohort;
   if (!d.overall) {
     document.getElementById("halflife").textContent = "being measured";
-    document.getElementById("lede").textContent = `Following ${c.tokens_followed} tokens so far. The first survival estimates appear once enough tokens have been watched for ${d.gap_h} hours.`;
+    document.getElementById("lede").textContent =
+      `${(c.launches_recorded || 0).toLocaleString()} launchpad tokens recorded so far, and ${(c.sampled || 0).toLocaleString()} randomly sampled ones are being followed. ` +
+      `The first survival estimates appear once tokens have been watched for ${d.gap_h} hours.`;
     document.querySelectorAll("main section").forEach((s) => (s.style.display = "none"));
     return;
   }
