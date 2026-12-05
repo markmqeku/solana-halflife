@@ -1,0 +1,40 @@
+name: refresh
+# Follow every sampled token, rerun the survival analysis and publish the site.
+on:
+  schedule: [{ cron: "15 */2 * * *" }]
+  workflow_dispatch:
+  push: { branches: [main], paths: ["site/**", "scripts/**", "halflife/**"] }
+concurrency: { group: refresh, cancel-in-progress: false }
+permissions: { contents: write, pages: write, id-token: write }
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: data, path: state }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - name: Follow up + analyze
+        env:
+          HALFLIFE_DATA: ${{ github.workspace }}/state
+          CG_PRO_API_KEY: ${{ secrets.CG_PRO_API_KEY }}
+          CG_DEMO_API_KEY: ${{ secrets.CG_DEMO_API_KEY }}
+        run: |
+          python scripts/follow_up.py --minutes 40 || true
+          python scripts/analyze.py
+      - name: Save follow-up cache
+        working-directory: state
+        run: |
+          git config user.name "halflife-bot"
+          git config user.email "halflife-bot@users.noreply.github.com"
+          git add -A
+          git commit -qm "follow-up $(date -u +%FT%TZ)" || exit 0
+          for i in 1 2 3 4 5; do git pull -q --rebase && git push -q && exit 0; sleep $((i * 7)); done; exit 1
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - id: deploy
+        uses: actions/deploy-pages@v4

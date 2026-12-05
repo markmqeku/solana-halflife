@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solana Half-Life: how long do new Solana tokens survive?</title>
+<meta name="description" content="A live survival study of new Solana launchpad tokens, using Kaplan-Meier and Cox models on CoinGecko API data.">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<header class="hero">
+  <p class="eyebrow">Solana Half-Life · live survival study</p>
+  <h1>The half-life of a new Solana token is <span id="halflife">…</span>.</h1>
+  <p class="lede" id="lede">Loading the latest cohort…</p>
+  <div class="stats" id="stats"></div>
+  <p class="updated" id="updated"></p>
+</header>
+
+<main>
+  <section>
+    <h2>Survival curve</h2>
+    <p class="note">The share of tokens still trading after each point in time since launch. A token counts as alive while it trades at least <span class="thr">$500</span> in an hour. Shaded bands are 95% confidence intervals.</p>
+    <div class="chart"><canvas id="km"></canvas></div>
+  </section>
+
+  <section>
+    <h2>Which tokens last longer?</h2>
+    <p class="note">The same curves split by what was visible within minutes of launch.</p>
+    <div class="grid" id="flags"></div>
+  </section>
+
+  <section id="coxsec">
+    <h2>Risk factors, all at once</h2>
+    <p class="note">A Cox model weighs every launch feature together. A hazard ratio above 1 means the token dies faster; below 1 means it lasts longer. Lines show 95% confidence intervals.</p>
+    <div class="chart tall"><canvas id="cox"></canvas></div>
+    <p class="note" id="coxnote"></p>
+  </section>
+
+  <section>
+    <h2>Latest launches we're following</h2>
+    <p class="note">A random sample of tokens from the last few hours, with their status and the model's estimate that each is still trading 24 hours after launch.</p>
+    <div class="tablewrap"><table id="recent"><thead><tr><th>Token</th><th>Launchpad</th><th>Launched (UTC)</th><th>Status</th><th>Traded for</th><th>Chance alive at 24h</th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section class="method">
+    <h2>Method</h2>
+    <ul>
+      <li><b>Cohort.</b> Every new pool on Solana's launchpads (Pump.fun, Meteora DBC, Raydium LaunchLab) is recorded within minutes of launch from CoinGecko's <code>new_pools</code> feed. A fixed random sample is followed: 5% of Pump.fun launches and 50% of the others. Every estimate is weighted back to all launches.</li>
+      <li><b>Baseline.</b> Launch features are measured at entry, before the outcome is known. Mint and freeze authority are read directly from the Solana chain. Developer holdings, socials and bonding-curve progress come from CoinGecko token info.</li>
+      <li><b>Outcome.</b> A token dies at the end of its last hour with at least <span class="thr">$500</span> traded, as long as no later hour reaches that bar for <span class="gap">24</span> hours. Volume combines the launch pool and, after graduation, the migrated pool. Tokens that are still active are censored, the standard way of handling unfinished follow-up.</li>
+      <li><b>Statistics.</b> Weighted Kaplan–Meier curves, median survival (the "half-life"), and a weighted Cox proportional-hazards model with robust errors.</li>
+    </ul>
+    <h3>Sensitivity: does the $500 bar change the story?</h3>
+    <div class="tablewrap"><table id="sens"><thead><tr><th>Activity bar</th><th>Half-life</th><th>Alive at 24h</th><th>Alive at 7 days</th></tr></thead><tbody></tbody></table></div>
+  </section>
+</main>
+
+<footer>
+  <p><b>Data by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a></b> · onchain checks via Solana RPC · <a href="https://github.com/markmqeku/solana-halflife" target="_blank" rel="noopener">Source on GitHub</a></p>
+  <p class="small">Research tool, not a recommendation. Built for the Superteam × CoinGecko Long Tail hackathon.</p>
+</footer>
+</body>
+</html>
