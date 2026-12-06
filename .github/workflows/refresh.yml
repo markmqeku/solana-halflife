@@ -1,7 +1,7 @@
 name: refresh
 # Follow every sampled token, rerun the survival analysis and publish the site.
 on:
-  schedule: [{ cron: "15 */2 * * *" }]
+  schedule: [{ cron: "23 */2 * * *" }]
   workflow_dispatch:
   push: { branches: [main], paths: ["site/**", "scripts/**", "halflife/**"] }
 concurrency: { group: refresh, cancel-in-progress: false }
