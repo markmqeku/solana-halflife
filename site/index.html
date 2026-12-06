@@ -40,8 +40,8 @@
 
   <section>
     <h2>Latest launches we're following</h2>
-    <p class="note">A random sample of tokens from the last few hours, with their status and the model's estimate that each is still trading 24 hours after launch.</p>
-    <div class="tablewrap"><table id="recent"><thead><tr><th>Token</th><th>Launchpad</th><th>Launched (UTC)</th><th>Status</th><th>Traded for</th><th>Chance alive at 24h</th></tr></thead><tbody></tbody></table></div>
+    <p class="note">A random sample of tokens from the last few hours, with their status and the model's estimate that each is still trading <span id="prednote">24 hours</span> after launch.</p>
+    <div class="tablewrap"><table id="recent"><thead><tr><th>Token</th><th>Launchpad</th><th>Launched (UTC)</th><th>Status</th><th>Traded for</th><th id="predh">Model: chance alive at 24h</th></tr></thead><tbody></tbody></table></div>
   </section>
 
   <section class="method">
@@ -53,7 +53,7 @@
       <li><b>Statistics.</b> Weighted Kaplan–Meier curves, median survival (the "half-life"), and a weighted Cox proportional-hazards model with robust errors.</li>
     </ul>
     <h3>Sensitivity: does the $500 bar change the story?</h3>
-    <div class="tablewrap"><table id="sens"><thead><tr><th>Activity bar</th><th>Half-life</th><th>Alive at 24h</th><th>Alive at 7 days</th></tr></thead><tbody></tbody></table></div>
+    <div class="tablewrap"><table id="sens"><thead><tr><th>Activity bar</th><th>Half-life</th><th>Alive at 1h</th><th>Alive at 24h</th><th>Alive at 7 days</th></tr></thead><tbody></tbody></table></div>
   </section>
 </main>
 

@@ -71,8 +71,10 @@ def main(mint: str) -> None:
         s = [v ** math.exp(lin) for v in model["baseline_s"]]
         t = model["t"]
         print("\n  Chance a token like this is still trading after launch (Cox model):")
+        horizon = (data.get("overall") or {}).get("horizon_h") or 0
         for hrs, label in ((1, "1 hour"), (24, "24 hours"), (168, "7 days")):
-            print(f"    {label:>9}: {s[t.index(hrs)]:.0%}")
+            val = f"{s[t.index(hrs)]:.0%}" if hrs <= horizon else "not yet measured (cohort too young)"
+            print(f"    {label:>9}: {val}")
         print(f"  Cohort half-life: {data['headline']['median_h']} h")
         print("  Note: features are read now, so for older tokens this is a rough guide.")
     print("\n  Data by CoinGecko API · onchain checks via Solana RPC\n")

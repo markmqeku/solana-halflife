@@ -106,6 +106,7 @@ def km_curve(d: pd.DataFrame, label: str) -> dict | None:
     pt = [t for t in PLOT_H if t <= horizon] or PLOT_H[:1]
     med = km.median_survival_time_
     return {"label": label, "n": int(len(d)), "est_population": int(round(d.w.sum())),
+            "horizon_h": round(horizon, 2),
             "deaths": int(d.event.sum()),
             "median_h": None if not np.isfinite(med) else round(float(med), 2),
             "t": GRID_H, "s": step_at(idx, s_all, GRID_H),
@@ -169,25 +170,26 @@ def predict(model: dict, x: dict) -> list[float]:
     return [float(s) ** math.exp(lp) for s in model["baseline_s"]]
 
 
-def recent(d: pd.DataFrame, cox_res: dict | None, n: int = 40) -> list[dict]:
+def recent(d: pd.DataFrame, cox_res: dict | None, pred_h: float, n: int = 40) -> list[dict]:
     X = covariates(d)
     rows = []
     for i in d.sort_values("pool_created_at", ascending=False).head(n).index:
         r = d.loc[i]
-        status = "dead" if r.event == 1 else "alive"
-        p24 = None
+        never = r.event == 1 and r.duration_h <= 0.25
+        status = "never active" if never else "dead" if r.event == 1 else "alive"
+        p = None
         if cox_res:
-            p24 = round(predict(cox_res["model"], X.loc[i].to_dict())[GRID_H.index(24)], 3)
+            p = round(predict(cox_res["model"], X.loc[i].to_dict())[GRID_H.index(pred_h)], 3)
         rows.append({"symbol": str(r.symbol)[:16] if pd.notna(r.symbol) else "?",
                      "token": r.token, "launchpad": LAUNCHPADS[r.dex],
                      "born": r.pool_created_at, "status": status,
-                     "lived_h": round(float(r.duration_h), 1), "p24": p24})
+                     "lived_h": None if never else round(float(r.duration_h), 2), "p": p})
     return rows
 
 
 def at(curve: dict | None, hours: float) -> float | None:
-    if not curve:
-        return None
+    if not curve or hours > curve["horizon_h"]:
+        return None  # not yet observed: never extrapolate
     return curve["s"][curve["t"].index(hours)]
 
 
@@ -220,9 +222,10 @@ def main() -> None:
     for th in SENSITIVITY:
         c = km_curve(load(th), f"${th:,.0f}/hour")
         if c:
-            sens.append({"threshold": th, "median_h": c["median_h"], "s24": at(c, 24), "s168": at(c, 168)})
+            sens.append({"threshold": th, "median_h": c["median_h"], "s1": at(c, 1), "s24": at(c, 24), "s168": at(c, 168)})
     born = pd.to_datetime(d.pool_created_at)
     cox_res = cox(d)
+    pred_h = 24 if (overall or {}).get("horizon_h", 0) >= 24 else 1  # never beyond what was observed
     out = {
         "updated_at": datetime.now(timezone.utc).isoformat(timespec="minutes"),
         "threshold_usd": THRESHOLD, "gap_h": GAP_H,
@@ -239,7 +242,8 @@ def main() -> None:
                      "s1": at(overall, 1), "s24": at(overall, 24), "s72": at(overall, 72),
                      "s168": at(overall, 168)},
         "overall": overall, "by_launchpad": by_lp, "flags": flags,
-        "cox": cox_res, "sensitivity": sens, "recent": recent(d, cox_res),
+        "cox": cox_res, "sensitivity": sens, "recent_pred_h": pred_h,
+        "recent": recent(d, cox_res, pred_h),
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(out, indent=1, default=lambda o: None if isinstance(o, float) and math.isnan(o) else o))

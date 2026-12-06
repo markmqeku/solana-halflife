@@ -4,7 +4,7 @@ const pct = (x) => (x == null ? "–" : `${Math.round(x * 100)}%`);
 function fmtHours(h) {
   if (h == null) return "not yet reached";
   if (h < 1) return `${Math.round(h * 60)} minutes`;
-  if (h < 48) return `${+h.toFixed(1)} hours`;
+  if (h < 48) { const v = +h.toFixed(1); return `${v} hour${v === 1 ? "" : "s"}`; }
   return `${+(h / 24).toFixed(1)} days`;
 }
 
@@ -83,7 +83,9 @@ async function main() {
   document.getElementById("halflife").textContent = fmtHours(h.median_h);
   document.getElementById("lede").textContent =
     `Half of all new launchpad tokens stop trading within ${fmtHours(h.median_h)}. ` +
-    `Only ${pct(h.s24)} are still trading a day after launch, and ${pct(h.s168)} after a week.`;
+    (h.s168 != null ? `Only ${pct(h.s24)} are still trading a day after launch, and ${pct(h.s168)} after a week.`
+      : h.s24 != null ? `Only ${pct(h.s24)} are still trading a day after launch.`
+      : `Only ${pct(h.s1)} are still trading an hour after launch. Longer-range figures appear as the cohort ages.`);
   document.querySelectorAll(".thr").forEach((e) => (e.textContent = `$${d.threshold_usd}`));
   document.querySelectorAll(".gap").forEach((e) => (e.textContent = d.gap_h));
   const stats = [
@@ -91,8 +93,8 @@ async function main() {
     [c.tokens_followed.toLocaleString(), "tokens followed one by one"],
     [pct(c.stillborn_share), `never reach $${d.threshold_usd} in an hour`],
     [pct(h.s1), "still trading after 1 hour"],
-    [pct(h.s24), "still trading after 24 hours"],
-  ];
+    [h.s24 == null ? null : pct(h.s24), "still trading after 24 hours"],
+  ].filter(([b]) => b != null);
   document.getElementById("stats").innerHTML = stats.map(([b, s]) => `<div class="stat"><b>${b}</b><span>${s}</span></div>`).join("");
   const ts = (s) => (s ? s.slice(0, 16).replace("T", " ") : "–");
   document.getElementById("updated").textContent =
@@ -116,10 +118,13 @@ async function main() {
   document.querySelector("#recent tbody").innerHTML = d.recent.map((r) =>
     `<tr><td><a href="https://www.geckoterminal.com/solana/tokens/${r.token}" target="_blank" rel="noopener">${escapeHtml(r.symbol)}</a></td>
      <td>${r.launchpad}</td><td>${r.born.slice(0, 16).replace("T", " ")}</td>
-     <td><span class="pill ${r.status}">${r.status}</span></td><td>${fmtHours(r.lived_h)}</td><td>${pct(r.p24)}</td></tr>`).join("");
+     <td><span class="pill ${r.status === "alive" ? "alive" : "dead"}">${r.status}</span></td><td>${r.lived_h == null ? `never $${d.threshold_usd} in an hour` : fmtHours(r.lived_h)}</td><td>${pct(r.p)}</td></tr>`).join("");
+  const ph = d.recent_pred_h || 24;
+  document.getElementById("predh").textContent = `Model: chance alive at ${ph}h`;
+  document.getElementById("prednote").textContent = `${ph} hour${ph === 1 ? "" : "s"}`;
 
   document.querySelector("#sens tbody").innerHTML = d.sensitivity.map((s) =>
-    `<tr><td>$${s.threshold.toLocaleString()} per hour</td><td>${fmtHours(s.median_h)}</td><td>${pct(s.s24)}</td><td>${pct(s.s168)}</td></tr>`).join("");
+    `<tr><td>$${s.threshold.toLocaleString()} per hour</td><td>${fmtHours(s.median_h)}</td><td>${pct(s.s1)}</td><td>${pct(s.s24)}</td><td>${pct(s.s168)}</td></tr>`).join("");
 }
 
 function escapeHtml(s) {
