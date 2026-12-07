@@ -62,18 +62,24 @@ def buckets(ohlcv: list[list[float]]) -> dict[int, float]:
     return {int(c[0]): float(c[5] or 0) for c in ohlcv}
 
 
-def fetch_activity(cg: CoinGecko, token: str, launch_pool: str) -> dict:
+def fetch_activity(cg: CoinGecko, token: str, launch_pool: str, known_pools: list | None = None) -> dict:
     vol: dict[int, float] = {}
     pools = [launch_pool]
     if cg.plan == "pro":
         vol = buckets(cg.token_ohlcv(token, "minute", 15, 1000))
     else:
-        info = ((cg.token_info(token).get("data") or {}).get("attributes")) or {}
-        lp = info.get("launchpad_details") or {}
-        if lp.get("completed") and lp.get("migrated_destination_pool_address"):
-            pools.append(lp["migrated_destination_pool_address"])
-        for p in pools:
-            for t, v in buckets(cg.pool_ohlcv(p, "minute", 15, 1000)).items():
+        vol = buckets(cg.pool_ohlcv(launch_pool, "minute", 15, 1000))
+        migrated = known_pools[1] if known_pools and len(known_pools) > 1 else None
+        # Tokens can graduate with almost no launch-pool volume (bundled or pre-bought
+        # launches), so token info is checked every time until a migration is found.
+        if not migrated:
+            info = ((cg.token_info(token).get("data") or {}).get("attributes")) or {}
+            lp = info.get("launchpad_details") or {}
+            if lp.get("completed") and lp.get("migrated_destination_pool_address"):
+                migrated = lp["migrated_destination_pool_address"]
+        if migrated:
+            pools.append(migrated)
+            for t, v in buckets(cg.pool_ohlcv(migrated, "minute", 15, 1000)).items():
                 vol[t] = vol.get(t, 0.0) + v
     return {"token": token, "pools": pools, "fetched_at": int(time.time()),
             "vol15": sorted(vol.items())}
@@ -83,6 +89,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--max", type=int, default=0, help="limit tokens this run (0 = all)")
     ap.add_argument("--minutes", type=float, default=0, help="stop after this many minutes (0 = no limit)")
+    ap.add_argument("--newest-first", action="store_true", help="work the queue from the other end")
     args = ap.parse_args()
     t0 = time.monotonic()
     ACT.mkdir(parents=True, exist_ok=True)
@@ -98,17 +105,17 @@ def main() -> None:
         cached = json.loads(f.read_text()) if f.exists() else None
         due = due_at(cached, born)
         if due is not None and due <= now:
-            queue.append((cached is not None, due, b["token"], r["pool"], f))
-    queue.sort()  # first looks before re-looks, most overdue first
+            queue.append((cached is not None, due, b["token"], r["pool"], f, (cached or {}).get("pools")))
+    queue.sort(key=lambda q: (q[0], q[1]), reverse=args.newest_first)  # first looks before re-looks, most overdue first
     print(f"due now: {len(queue)} tokens ({sum(not q[0] for q in queue)} first looks)", flush=True)
     cg = CoinGecko()
     done = 0
-    for _, _, tok, pool, f in queue:
+    for _, _, tok, pool, f, known in queue:
         if args.minutes and time.monotonic() - t0 > args.minutes * 60:
             print("time budget reached", flush=True)
             break
         try:
-            data = fetch_activity(cg, tok, pool)
+            data = fetch_activity(cg, tok, pool, known)
         except Exception as e:
             print(f"failed {tok}: {e}", flush=True)
             continue
